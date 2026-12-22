@@ -1,0 +1,39 @@
+name: Screenshots (AR + EN)
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shot-scraper
+        run: pip install shot-scraper && shot-scraper install
+
+      - name: Capture 8 screenshots
+        env:
+          URL: https://amr-mukardi-portfolio.vercel.app
+        run: |
+          mkdir -p Screenshots
+          rm -f Screenshots/*.png
+          BASE="document.head.insertAdjacentHTML('beforeend','<style>*{transition:none!important}</style>'); document.querySelectorAll('.reveal').forEach(e => e.classList.add('revealed'));"
+          for lang in ar en; do
+            for theme in light dark; do
+              JS="$BASE"
+              if [ "$lang" = en ]; then JS="$JS document.getElementById('lang-toggle').click();"; fi
+              if [ "$theme" = dark ]; then JS="$JS document.getElementById('theme-toggle').click();"; fi
+              JS="$JS new Promise(r => setTimeout(r, 5000));"
+              shot-scraper "$URL" -o "Screenshots/live-preview-desktop-$theme-$lang.png" -w 1440 -h 900 --wait 2000 --javascript "$JS"
+              shot-scraper "$URL" -o "Screenshots/live-preview-mobile-$theme-$lang.png" -w 390 -h 844 --wait 2000 --javascript "$JS"
+            done
+          done
+
+      - name: Commit screenshots
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add Screenshots
+          git diff --cached --quiet || (git commit -m "Add screenshots" && git push)
